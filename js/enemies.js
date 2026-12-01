@@ -174,28 +174,8 @@ export function spawnEnemies(scene, gltf, M, audio, callbacks) {
 
     if (gltf) {
       const clone = SkeletonUtils.clone(gltf.scene);
-      // normalize scale/origin (feet at y=0, height ~1.78)
-      const bbox = new THREE.Box3().setFromObject(clone);
-      const h = Math.max(0.01, bbox.max.y - bbox.min.y);
-      const s = 1.78 / h;
-      clone.scale.setScalar(s);
-      clone.position.y = -bbox.min.y * s;
-
-      const gray = new THREE.Color(0x555555);
-      clone.traverse((o) => {
-        if (o.isMesh) {
-          o.castShadow = true;
-          o.receiveShadow = true;
-          o.material = o.material.clone();
-          o.material.color.multiplyScalar(0.55);
-          o.material.color.lerp(gray, 0.35);
-          o.material.roughness = Math.min(1, (o.material.roughness || 0.8) + 0.15);
-          o.userData.enemyRef = null; // filled below
-          hitMeshes.push(o);
-        }
-      });
-      root.add(clone);
-
+      // Measure the posed skinned vertices, not the stale bind-pose bounding
+      // box from the GLB. The latter made soldiers nearly five times too tall.
       mixer = new THREE.AnimationMixer(clone);
       const idleClip = findClip(gltf.animations, 'idle', 0);
       const runClip = findClip(gltf.animations, 'run', 1);
@@ -207,6 +187,31 @@ export function spawnEnemies(scene, gltf, M, audio, callbacks) {
         runAction = mixer.clipAction(runClip);
         runAction.enabled = false;
       }
+      mixer.update(0);
+      clone.updateMatrixWorld(true);
+      clone.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.update(); });
+      const bbox = new THREE.Box3().setFromObject(clone, true);
+      const h = Math.max(0.01, bbox.max.y - bbox.min.y);
+      const scale = 1.78 / h;
+      clone.scale.setScalar(scale);
+      clone.position.set(-(bbox.min.x + bbox.max.x) * 0.5 * scale, -bbox.min.y * scale, -(bbox.min.z + bbox.max.z) * 0.5 * scale);
+
+      const gray = new THREE.Color(0x555555);
+      clone.traverse((o) => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+          if (o.isSkinnedMesh) { o.boundingBox = null; o.boundingSphere = null; }
+          o.material = o.material.clone();
+          o.material.color.multiplyScalar(0.55);
+          o.material.color.lerp(gray, 0.35);
+          o.material.roughness = Math.min(1, (o.material.roughness || 0.8) + 0.15);
+          o.userData.enemyRef = null; // filled below
+          hitMeshes.push(o);
+        }
+      });
+      root.add(clone);
+
       head = clone.getObjectByName('mixamorigHead');
       if (!head) {
         clone.traverse((o) => {
@@ -412,17 +417,29 @@ export function spawnEnemies(scene, gltf, M, audio, callbacks) {
         enemy.lastKnown.copy(ctx.playerPos);
         enemy.alertT += dt;
         enemy.loseT = 0;
-        if (enemy.alertT > 0.35) {
+        if (enemy.alertT > 0.7) {
           enemy.state = 'ENGAGE';
-          enemy.cooldown = 0.3;
+          enemy.cooldown = 0.8;
         }
       } else {
         enemy.loseT += dt;
         if (enemy.loseT > 2.5) enemy.state = 'GUARD';
       }
     } else if (enemy.state === 'ENGAGE') {
-      faceToward(enemy, ctx.playerPos, dt, 7);
-      if (dist > 7 && ctx.playerAlive) {
+      if (sees) {
+        enemy.lastKnown.copy(ctx.playerPos);
+        enemy.loseT = 0;
+      } else {
+        enemy.loseT += dt;
+        if (enemy.loseT > 3) {
+          enemy.state = 'ALERT';
+          enemy.alertT = 0;
+          enemy.fireState = 'idle';
+        }
+      }
+      const target = sees ? ctx.playerPos : enemy.lastKnown;
+      faceToward(enemy, target, dt, 7);
+      if (dist > 7 && ctx.playerAlive && sees) {
         // advance with run anim
         _v2.copy(toPlayer).normalize();
         pos.addScaledVector(_v2, 2.4 * dt);
@@ -438,7 +455,7 @@ export function spawnEnemies(scene, gltf, M, audio, callbacks) {
       if (enemy.fireState === 'idle') {
         if (sees && dist < 24 && enemy.cooldown <= 0) {
           enemy.fireState = 'aim';
-          enemy.fireT = 0.25;
+          enemy.fireT = 0.5;
         }
       } else if (enemy.fireState === 'aim') {
         enemy.fireT -= dt;
@@ -448,7 +465,7 @@ export function spawnEnemies(scene, gltf, M, audio, callbacks) {
         }
         if (enemy.fireT <= 0) {
           enemy.fireState = 'burst';
-          enemy.burstLeft = 3;
+          enemy.burstLeft = 2;
           enemy.fireT = 0;
         }
       } else if (enemy.fireState === 'burst') {
@@ -461,14 +478,14 @@ export function spawnEnemies(scene, gltf, M, audio, callbacks) {
           enemy.flashT = 0.06;
           audio.enemyShoot(dist);
           if (sees && ctx.playerAlive) {
-            const p = Math.max(0.08, Math.min(0.6, 0.6 - dist * 0.015 - ctx.playerSpeed * 0.05));
+            const p = Math.max(0.05, Math.min(0.33, 0.4 - dist * 0.012 - ctx.playerSpeed * 0.035));
             if (Math.random() < p) {
-              ctx.onPlayerDamage(7 + Math.random() * 8);
+              ctx.onPlayerDamage(5 + Math.random() * 5);
             }
           }
           if (enemy.burstLeft <= 0) {
             enemy.fireState = 'idle';
-            enemy.cooldown = 0.9 + Math.random() * 0.9;
+            enemy.cooldown = 1.5 + Math.random() * 1.1;
           }
         }
       }
@@ -499,7 +516,12 @@ export function spawnEnemies(scene, gltf, M, audio, callbacks) {
       enemy.limbs.arms[1].rotation.x = Math.sin(enemy.walkPhase) * sw * 0.7;
     }
 
-    if (enemy.mixer) enemy.mixer.update(dt);
+    if (enemy.mixer) {
+      enemy.mixer.update(dt);
+      // Animation changes the skinned hit surface; invalidate the cached
+      // raycast sphere so shots are tested against the current pose.
+      for (const mesh of enemy.hitMeshes) if (mesh.isSkinnedMesh) mesh.boundingSphere = null;
+    }
 
     // censor tracks head, billboarded
     enemy.censor.position.copy(enemy.headWorldPos());
@@ -572,6 +594,7 @@ export function spawnEnemies(scene, gltf, M, audio, callbacks) {
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       scene.remove(e.root);
+      scene.remove(e.rifle); // dead enemies drop their weapon into scene space
       scene.remove(e.censor);
     }
     for (let i = 0; i < bursts.length; i++) {

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -140,14 +140,14 @@
   <div class="hud-tl"><span class="rec-dot"></span>REC<span id="hud-clock">00:00.000</span></div>
   <div class="hud-tr">AXON BODY 3 // UNIT-04</div>
   <div class="hud-bl" id="hud-hint">
-    WASD MOVE &nbsp;·&nbsp; SHIFT SPRINT &nbsp;·&nbsp; C CROUCH<br>
-    Q / E LEAN &nbsp;·&nbsp; RMB ADS &nbsp;·&nbsp; R RELOAD<br>
-    H HUD &nbsp;·&nbsp; T RESTART
+    WASD HAREKET &nbsp;·&nbsp; SHIFT KOŞ &nbsp;·&nbsp; C EĞİL<br>
+    Q / E YANA YAT &nbsp;·&nbsp; SAĞ TIK NİŞAN &nbsp;·&nbsp; R DOLDUR<br>
+    F FENER &nbsp;·&nbsp; H HUD &nbsp;·&nbsp; T YENİDEN BAŞLAT
   </div>
   <div class="hud-br">
     <div id="hud-ammo">17 / 68</div>
     <div class="health-wrap"><div id="hud-health-fill"></div></div>
-    <div class="hud-ammo-sub">9MM · HP 100</div>
+    <div class="hud-ammo-sub" id="hud-status">100 CAN · 6 HEDEF</div>
   </div>
   <div id="crosshair"><span class="ch-dot"></span><span class="ch-b"></span><span class="ch-r"></span></div>
   <div id="hitmarker">✕</div>
@@ -157,22 +157,22 @@
   <div class="panel">
     <div id="overlay-title">BODYCAM // CQB</div>
     <div class="panel-sub">AXON BODY 3 — UNIT-04</div>
-    <div id="overlay-text">Six hostiles hold the block. Sweep the corridor, clear the rooms, mind your corners. Your light is your tell — and your lifeline.</div>
+    <div id="overlay-text">Koridoru ve odaları temizle. Altı silahlı hedef var; köşeleri dikkatle kontrol et.</div>
     <div class="controls">
-      WASD — move &nbsp;·&nbsp; SHIFT — sprint &nbsp;·&nbsp; C — crouch<br>
-      Q / E — lean &nbsp;·&nbsp; RMB — aim &nbsp;·&nbsp; LMB — fire &nbsp;·&nbsp; R — reload<br>
-      H — toggle HUD &nbsp;·&nbsp; T — instant restart
+      WASD — hareket &nbsp;·&nbsp; SHIFT — koş &nbsp;·&nbsp; C — eğil<br>
+      Q / E — yana yat &nbsp;·&nbsp; sağ tık — nişan &nbsp;·&nbsp; sol tık — ateş<br>
+      R — doldur &nbsp;·&nbsp; F — fener &nbsp;·&nbsp; H — HUD &nbsp;·&nbsp; T — yeniden başlat
     </div>
     <div class="sens-row">
-      <span>SENSITIVITY</span>
+      <span>HASSASİYET</span>
       <input type="range" id="sens-slider" min="0.4" max="2.2" step="0.05" value="1.0">
       <span id="sens-val">1.00x</span>
     </div>
-    <button id="deploy-btn">▶ DEPLOY</button>
+    <button id="deploy-btn">▶ GÖREVE BAŞLA</button>
   </div>
 </div>
 
-<div id="loading">LOADING FEED…</div>
+<div id="loading">GÖRÜNTÜ YÜKLENİYOR…</div>
 
 <script type="module">
   import('./js/main.js').catch((error) => {

@@ -92,7 +92,7 @@ export function createFlashlightRig() {
     side: THREE.DoubleSide,
     uniforms: {
       uColor: { value: new THREE.Color(0xffe9c4) },
-      uIntensity: { value: 0.16 },
+      uIntensity: { value: 0.002 },
       uTime: { value: 0 },
     },
     vertexShader: [
@@ -131,7 +131,17 @@ export function buildWorld(scene, M) {
 
   function box(w, h, d, mat, x, y, z, opts) {
     const o = opts || {};
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    const geometry = new THREE.BoxGeometry(w, h, d);
+    if (mat === M.wall) {
+      // BoxGeometry's default UVs stretch one texture across an entire wall.
+      // Use a consistent metre scale instead, including on the short end faces.
+      const pos = geometry.attributes.position, normal = geometry.attributes.normal, uv = geometry.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        const horizontal = Math.abs(normal.getX(i)) > 0.5 ? pos.getZ(i) + z : pos.getX(i) + x;
+        uv.setXY(i, horizontal / 2.8, (pos.getY(i) + y) / 2.8);
+      }
+    }
+    const m = new THREE.Mesh(geometry, mat);
     m.position.set(x, y, z);
     if (o.ry) m.rotation.y = o.ry;
     m.castShadow = true;

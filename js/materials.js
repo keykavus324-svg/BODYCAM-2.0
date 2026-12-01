@@ -575,9 +575,10 @@ export function buildMaterials(tex) {
 
   const M = {
     wall: new THREE.MeshStandardMaterial({
+      color: 0xc1b8a9,
       map: toTexture(wallC, { srgb: true }),
       normalMap: toTexture(wallN),
-      normalScale: new THREE.Vector2(2, 2),
+      normalScale: new THREE.Vector2(0.8, 0.8),
       roughnessMap: toTexture(wallR),
       roughness: 1.0,
       metalness: 0.0,
@@ -586,7 +587,7 @@ export function buildMaterials(tex) {
     floor: new THREE.MeshStandardMaterial({
       map: toTexture(floorC, { srgb: true, repeat: 2 }),
       normalMap: toTexture(floorN, { repeat: 2 }),
-      normalScale: new THREE.Vector2(2, 2),
+      normalScale: new THREE.Vector2(0.8, 0.8),
       roughnessMap: toTexture(floorR, { repeat: 2 }),
       roughness: 1.0,
       metalness: 0.0,

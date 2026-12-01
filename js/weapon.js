@@ -39,6 +39,13 @@ export function createWeapon(camera, scene, M, audio, occluders) {
   group.add(cantGroup);
   cantGroup.add(slideGroup);
   camera.add(group);
+  group.position.copy(HIP_POS);
+  cantGroup.rotation.z = CANT;
+  // A small local bounce light preserves the shape of the dark viewmodel
+  // without washing out the room or casting more shadows.
+  const bounce = new THREE.PointLight(0xcbd5e1, 0.14, 1.1, 2);
+  bounce.position.set(0.05, 0.03, 0.1);
+  camera.add(bounce);
 
   // ---- slide (extruded, serrated) ----
   const slideGeo = new THREE.ExtrudeGeometry(roundedRectShape(0.046, 0.052, 0.012), {
@@ -235,7 +242,7 @@ export function createWeapon(camera, scene, M, audio, occluders) {
 
   // ---- spring state ----
   const st = {
-    px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0,
+    px: HIP_POS.x, py: HIP_POS.y, pz: HIP_POS.z, vx: 0, vy: 0, vz: 0,
     rx: 0, ry: 0, vrx: 0, vry: 0,
     slide: 0, slideV: 0,
     recoil: 0, recoilV: 0,
@@ -396,6 +403,10 @@ export function createWeapon(camera, scene, M, audio, occluders) {
   }
 
   function reset() {
+    st.px = HIP_POS.x; st.py = HIP_POS.y; st.pz = HIP_POS.z;
+    st.vx = 0; st.vy = 0; st.vz = 0;
+    st.ads = 0; st.cant = CANT; st.cantV = 0;
+    group.position.copy(HIP_POS);
     st.ammo = 17;
     st.reserve = 68;
     st.reloading = 0;

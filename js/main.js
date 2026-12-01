@@ -14,7 +14,7 @@ import { createAudio } from './audio.js';
 // ---------- renderer / scene / camera ----------
 const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -83,7 +83,9 @@ let kills = 0;
 let shotsFired = 0;
 let startTime = 0;
 let elapsed = 0;
-let exposure = 0.9;
+let exposure = 1.15;
+let flashlightOn = true;
+let flashlight = null;
 let turnSpeed = 0;
 let turnAcc = 0;
 let lookDXAcc = 0;
@@ -112,7 +114,11 @@ document.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.repeat) return;
   if (e.code === 'KeyC') player.crouch = !player.crouch;
-  if (e.code === 'KeyR' && weapon) weapon.startReload();
+  if (e.code === 'KeyR' && weapon && locked) weapon.startReload();
+  if (e.code === 'KeyF' && flashlight && locked) {
+    flashlightOn = !flashlightOn;
+    flashlight.group.visible = flashlightOn;
+  }
   if (e.code === 'KeyH') hudEl.classList.toggle('hidden');
   if (e.code === 'KeyT' && ready) resetGame();
 });
@@ -122,8 +128,9 @@ document.addEventListener('keyup', (e) => {
 
 document.addEventListener('mousemove', (e) => {
   if (!locked || !player.alive) return;
-  const dx = e.movementX * 0.0022 * sensitivity;
-  const dy = e.movementY * 0.0022 * sensitivity;
+  const aimFactor = adsHeld ? 0.72 : 1;
+  const dx = e.movementX * 0.0022 * sensitivity * aimFactor;
+  const dy = e.movementY * 0.0022 * sensitivity * aimFactor;
   player.yaw -= dx;
   player.pitch -= dy;
   player.pitch = THREE.MathUtils.clamp(player.pitch, -1.45, 1.45);
@@ -153,7 +160,7 @@ document.addEventListener('pointerlockchange', () => {
     adsHeld = false;
     for (const key of Object.keys(keys)) keys[key] = false;
     if (ready && !gameOver && !won) {
-      showOverlay('FEED PAUSED', 'Pointer unlocked. Re-engage to continue the sweep.', 'RE-ENGAGE');
+      showOverlay('GÖREV DURAKLATILDI', 'Devam etmek için göreve dön.', 'DEVAM ET');
     }
   }
 });
@@ -240,12 +247,9 @@ function spawnSparks(point, normal) {
 
 function shootRay() {
   raycaster.far = Infinity;
-  raycaster.setFromCamera(_v2.set(0, 0, 0), camera);
   const hSpeed = Math.hypot(player.vel.x, player.vel.z);
-  const spread = (adsHeld ? 0.0015 : 0.012) + hSpeed * 0.004;
-  raycaster.ray.direction.x += (Math.random() - 0.5) * 2 * spread;
-  raycaster.ray.direction.y += (Math.random() - 0.5) * 2 * spread;
-  raycaster.ray.direction.normalize();
+  const spread = (adsHeld ? 0.001 : 0.005) + hSpeed * 0.0015;
+  raycaster.setFromCamera(_v2.set((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread), camera);
 
   const targets = world.occluders.concat(enemyHitMeshes());
   const hits = raycaster.intersectObjects(targets, false);
@@ -279,9 +283,9 @@ function onPlayerDamage(amount) {
     gameOver = true;
     document.exitPointerLock();
     showOverlay(
-      'K.I.A. — FEED TERMINATED',
-      'Unit-04 down. ' + kills + ' / 6 hostiles neutralized. Press T or click to redeploy.',
-      'REDEPLOY'
+      'GÖREV BAŞARISIZ',
+      'Etkisiz hâle getirilen hedef: ' + kills + ' / 6. Tekrar denemek için T tuşuna bas veya aşağıya tıkla.',
+      'TEKRAR DENE'
     );
   }
 }
@@ -293,9 +297,9 @@ function checkWin() {
     document.exitPointerLock();
     const t = ((performance.now() - startTime) / 1000).toFixed(1);
     showOverlay(
-      'AREA CLEARED',
-      'All 6 hostiles neutralized in ' + t + 's. ' + shotsFired + ' rounds fired. Press T or click to run it again.',
-      'RUN IT AGAIN'
+      'BÖLGE TEMİZLENDİ',
+      '6 hedef ' + t + ' saniyede etkisiz hâle getirildi. Atılan mermi: ' + shotsFired + '.',
+      'TEKRAR OYNA'
     );
   }
 }
@@ -310,6 +314,11 @@ function resetGame() {
   player.alive = true;
   player.crouch = false;
   player.lean = 0;
+  player.eyeH = 1.62;
+  player.bobT = 0;
+  player.stepAcc = 0;
+  mouseDown = false; adsHeld = false;
+  if (flashlight) { flashlightOn = true; flashlight.group.visible = true; }
   kills = 0;
   shotsFired = 0;
   gameOver = false;
@@ -331,13 +340,14 @@ function resetGame() {
   enemies.dispose();
   enemies = spawnEnemies(scene, soldierGltf, M, audio);
   if (locked) overlayEl.classList.add('hidden');
-  else showOverlay('BODYCAM // CQB', 'Yeni görev hazır. Başlamak için DEPLOY tuşuna basın.', 'DEPLOY');
+  else showOverlay('BODYCAM // CQB', 'Yeni görev hazır. Başlamak için göreve başla tuşuna bas.', 'GÖREVE BAŞLA');
 }
 
 // ---------- per-frame updates ----------
 const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _wish = new THREE.Vector3();
+const _cameraPos = new THREE.Vector3();
 
 function updatePlayer(dt) {
   const fwdIn = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
@@ -354,18 +364,11 @@ function updatePlayer(dt) {
   else if (player.sprint) maxSpeed = 5.2;
   else if (adsHeld) maxSpeed = 1.9;
 
-  const accel = 14;
-  player.vel.addScaledVector(_wish, accel * dt);
-  const hSpeed = Math.hypot(player.vel.x, player.vel.z);
-  if (hSpeed > maxSpeed) {
-    player.vel.x *= maxSpeed / hSpeed;
-    player.vel.z *= maxSpeed / hSpeed;
-  }
-  if (_wish.lengthSq() < 0.01) {
-    const f = Math.max(0, 1 - 8 * dt);
-    player.vel.x *= f;
-    player.vel.z *= f;
-  }
+  // Accelerate and brake towards the intended velocity rather than adding
+  // momentum indefinitely; direction changes should feel immediate.
+  const response = _wish.lengthSq() ? 13 : 17;
+  player.vel.x = THREE.MathUtils.damp(player.vel.x, _wish.x * maxSpeed, response, dt);
+  player.vel.z = THREE.MathUtils.damp(player.vel.z, _wish.z * maxSpeed, response, dt);
 
   player.pos.x += player.vel.x * dt;
   player.pos.z += player.vel.z * dt;
@@ -387,19 +390,26 @@ function updatePlayer(dt) {
     audio.footstep(player.sprint);
   }
 
-  camera.position.set(
+  _cameraPos.set(
     player.pos.x + _right.x * player.lean * 0.38,
     player.pos.y + player.eyeH + bobY - Math.abs(player.lean) * 0.05,
     player.pos.z + _right.z * player.lean * 0.38
   );
+  resolveColliders(_cameraPos, 0.14, world.colliders);
+  camera.position.copy(_cameraPos);
   camera.rotation.y = player.yaw;
   camera.rotation.x = player.pitch;
-  camera.rotation.z = -player.lean * 0.16;
+  camera.rotation.z = -player.lean * 0.12;
+  const targetFov = adsHeld ? 78 : (player.sprint ? 98 : 94);
+  const fov = THREE.MathUtils.damp(camera.fov, targetFov, 10, dt);
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 
   // firing
   if (mouseDown && player.alive && weapon.tryFire()) {
     shotsFired++;
+    camera.updateWorldMatrix(true, false);
     shootRay();
+    player.pitch = Math.min(1.45, player.pitch + (adsHeld ? 0.006 : 0.011));
     enemies.alertAll(player.pos, 20);
   }
 
@@ -412,10 +422,10 @@ function updateExposure(dt) {
   raycaster.far = 9;
   const hits = raycaster.intersectObjects(world.occluders, false);
   const dist = hits.length ? hits[0].distance : 9;
-  const target = THREE.MathUtils.clamp(0.55 + dist * 0.06, 0.55, 1.1);
+  const target = THREE.MathUtils.clamp(1.0 + dist * 0.025, 1.0, 1.22);
   exposure = THREE.MathUtils.damp(exposure, target, 4, dt);
   postfx.setExposure(exposure);
-  postfx.setGrain(0.05 + (1.1 - exposure) * 0.14);
+  postfx.setGrain(0.01 + (1.22 - exposure) * 0.035);
 
   turnSpeed = THREE.MathUtils.damp(turnSpeed, turnAcc * 0.9, 8, dt);
   turnAcc = 0;
@@ -433,7 +443,9 @@ function updateHUD(dt) {
   const ms = String(Math.floor((elapsed % 1) * 1000)).padStart(3, '0');
   clockEl.textContent = mm + ':' + ss + '.' + ms;
 
-  ammoEl.textContent = weapon.getAmmo() + ' / ' + weapon.getReserve();
+  ammoEl.textContent = weapon.isReloading() ? 'DOLDURULUYOR' : weapon.getAmmo() + ' / ' + weapon.getReserve();
+  $('hud-status').textContent = Math.ceil(player.health) + ' CAN · ' + (6 - kills) + ' HEDEF';
+  crosshairEl.style.opacity = adsHeld ? '0.35' : '0.85';
   healthFill.style.width = player.health + '%';
 
   // crosshair spread
@@ -466,6 +478,7 @@ async function boot() {
 
   // weapon flashlight rig rides the camera
   const rig = createFlashlightRig();
+  flashlight = rig;
   camera.add(rig.group);
 
   weapon = createWeapon(camera, scene, M, audio, world.occluders);
@@ -503,7 +516,7 @@ async function boot() {
       camera.rotation.z = 0;
     }
 
-    enemies.update(dt, {
+    enemies.update(locked ? dt : 0, {
       playerPos: player.pos,
       playerAlive: locked && player.alive && !gameOver && !won,
       playerSpeed: speed,
