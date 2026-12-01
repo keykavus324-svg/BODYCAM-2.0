@@ -1,11 +1,12 @@
-// js/audio.js — fully synthesized Web Audio: indoor gunfire, shell clinks,
-// reload clicks, footsteps, hitmarkers. No external samples required.
+// Recorded CC0 shots and handling sounds with a synthesized fallback,
+// procedural footsteps, hitmarkers and a short indoor reverb.
 
 export function createAudio() {
   let ctx = null;
   let master = null;
   let verb = null;
   let noiseBuf = null;
+  const samples = Object.create(null);
 
   function init() {
     if (ctx) {
@@ -17,7 +18,7 @@ export function createAudio() {
     ctx = new AC();
 
     master = ctx.createGain();
-    master.gain.value = 0.85;
+    master.gain.value = 0.65;
     master.connect(ctx.destination);
 
     // Generated impulse-response reverb (indoor tail)
@@ -31,6 +32,27 @@ export function createAudio() {
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    for (const name of ['pistol', 'enemy_rifle', 'mag_out', 'mag_in', 'bolt', 'dry', 'impact']) {
+      fetch('assets/audio/' + name + '.ogg')
+        .then(response => { if (!response.ok) throw new Error('Sound unavailable'); return response.arrayBuffer(); })
+        .then(data => ctx.decodeAudioData(data))
+        .then(buffer => { samples[name] = buffer; })
+        .catch(() => {}); // the synthesized fallback remains usable
+    }
+  }
+
+  function playSample(name, volume = 1, delay = 0, room = 0.16) {
+    if (!ctx || !samples[name]) return false;
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = samples[name];
+    source.playbackRate.value = 0.97 + Math.random() * 0.06;
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(master);
+    if (room) { const send = ctx.createGain(); send.gain.value = room; gain.connect(send); send.connect(verb); }
+    source.start(ctx.currentTime + delay);
+    return true;
   }
 
   function makeIR(dur, decay) {
@@ -105,12 +127,12 @@ export function createAudio() {
   }
 
   function shoot() {
-    gunshot(1.0, 520);
+    if (!playSample('pistol', 0.8, 0, 0.2)) gunshot(0.6, 520);
   }
 
   function enemyShoot(dist) {
     const v = Math.max(0.04, Math.min(0.75, 1 - dist / 26));
-    gunshot(v, Math.max(220, 520 - dist * 14));
+    if (!playSample('enemy_rifle', v * 0.8, 0, 0.3)) gunshot(v * 0.5, Math.max(220, 520 - dist * 14));
   }
 
   function clink() {
@@ -143,14 +165,15 @@ export function createAudio() {
   }
 
   function reloadStart() {
-    click(1100, 0.28, 0);
-    click(750, 0.22, 0.38);
-    click(1500, 0.2, 0.72);
+    if (!playSample('mag_out', 0.7)) click(1100, 0.28, 0);
+    if (!playSample('mag_in', 0.7, 0.7)) click(750, 0.22, 0.7);
   }
 
   function reloadEnd() {
-    click(1600, 0.3, 0);
-    click(2300, 0.26, 0.13);
+    if (!playSample('bolt', 0.7)) {
+      click(1600, 0.3, 0);
+      click(2300, 0.26, 0.13);
+    }
   }
 
   function footstep(run) {
@@ -201,12 +224,16 @@ export function createAudio() {
   }
 
   function dryFire() {
-    click(2100, 0.16, 0);
+    if (!playSample('dry', 0.55)) click(2100, 0.16, 0);
+  }
+
+  function impact() {
+    playSample('impact', 0.28, 0, 0.12);
   }
 
   return {
     init, shoot, enemyShoot, clink,
     reloadStart, reloadEnd, footstep,
-    hitmarker, hurt, dryFire,
+    hitmarker, hurt, dryFire, impact,
   };
 }

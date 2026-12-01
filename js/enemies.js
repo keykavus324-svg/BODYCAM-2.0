@@ -13,7 +13,7 @@ const SPAWNS = [
   { x: -9, z: -3.6, yaw: Math.PI },   // Room A, facing door
   { x: -1, z: 3.6, yaw: 0 },          // Room B, facing north
   { x: 7, z: -3.6, yaw: Math.PI / 2 },// Room C, facing west
-  { x: 2, z: 0, yaw: Math.PI / 2 },   // hallway mid, facing west
+  { x: -3, z: 0, yaw: Math.PI / 2 },  // hallway mid, facing west
   { x: 11, z: 0, yaw: Math.PI / 2 },  // hallway east, facing west
   { x: 12.2, z: 2.9, yaw: 0 },        // alcove, facing north
 ];

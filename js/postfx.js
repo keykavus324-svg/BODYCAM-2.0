@@ -6,6 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 
 const optics = {
   uniforms: {
@@ -67,16 +68,33 @@ export function createPostFX(renderer, scene, camera) {
   const bodycam = new ShaderPass(optics);
   bodycam.uniforms.uRes.value.copy(size);
   composer.addPass(bodycam);
+  const fxaa = new ShaderPass(FXAAShader);
+  fxaa.uniforms.resolution.value.set(1 / size.x, 1 / size.y);
+  composer.addPass(fxaa);
+
+  function updateResolution(w, h) {
+    const ratio = renderer.getPixelRatio();
+    bodycam.uniforms.uRes.value.set(w * ratio, h * ratio);
+    fxaa.uniforms.resolution.value.set(1 / (w * ratio), 1 / (h * ratio));
+  }
 
   return {
     composer,
+    setQuality(quality) {
+      gtao.enabled = quality !== 'low';
+      fxaa.enabled = quality !== 'low';
+      gtao.blendIntensity = quality === 'high' ? 0.75 : 0.6;
+      composer.setPixelRatio(renderer.getPixelRatio());
+      composer.setSize(window.innerWidth, window.innerHeight);
+      updateResolution(window.innerWidth, window.innerHeight);
+    },
     setExposure(v) { bodycam.uniforms.uExposure.value = v; },
     setGrain(v) { bodycam.uniforms.uGrain.value = v; },
     setTurn(v) { bodycam.uniforms.uTurn.value = v; },
     update(dt, t) { bodycam.uniforms.uTime.value = t; },
     resize(w, h) {
       composer.setSize(w, h);
-      bodycam.uniforms.uRes.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
+      updateResolution(w, h);
     },
   };
 }

@@ -481,7 +481,7 @@ export async function loadAssets(renderer) {
   const gltfLoader = new GLTFLoader();
   gltfLoader.setMeshoptDecoder(MeshoptDecoder);
   const optionalModel = (name) => gltfLoader.loadAsync(A + name).catch(() => null);
-  const extrasPromise = Promise.all([optionalModel('pistol.glb'), optionalModel('crate_a.glb'), optionalModel('crate_b.glb')]);
+  const extrasPromise = Promise.all([optionalModel('pistol.glb'), optionalModel('crate_a.glb'), optionalModel('crate_b.glb'), optionalModel('arms_military.glb'), optionalModel('props/portable_generator/portable_generator.gltf'), optionalModel('props/old_military_crate/old_military_crate.gltf'), optionalModel('props/trashbag/trashbag.gltf')]);
   try {
     soldierGltf = await gltfLoader.loadAsync(A + 'Soldier.glb');
   } catch (e1) {
@@ -505,8 +505,8 @@ export async function loadAssets(renderer) {
     envMap = null;
   }
 
-  const [pistol, crateA, crateB] = await extrasPromise;
-  return { textures: tex, soldierGltf, envMap, pistol, props: { crateA, crateB } };
+  const [pistol, crateA, crateB, arms, generator, militaryCrate, trashbag] = await extrasPromise;
+  return { textures: tex, soldierGltf, envMap, pistol, arms, props: { crateA, crateB, generator, militaryCrate, trashbag } };
 }
 
 // ---------- material construction ----------

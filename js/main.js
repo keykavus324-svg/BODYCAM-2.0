@@ -40,6 +40,7 @@ const overlayText = $('overlay-text');
 const deployBtn = $('deploy-btn');
 const sensSlider = $('sens-slider');
 const sensVal = $('sens-val');
+const qualitySelect = $('quality');
 const loadingEl = $('loading');
 const clockEl = $('hud-clock');
 const ammoEl = $('hud-ammo');
@@ -93,6 +94,24 @@ let lookDYAcc = 0;
 let hitmarkT = 0;
 let dmgFlash = 0;
 let hintT = 8;
+
+function applyQuality() {
+  if (!postfx) return;
+  const quality = qualitySelect.value;
+  const limit = quality === 'high' ? 1.5 : (quality === 'low' ? 0.8 : 1.0);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, limit));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  postfx.setQuality(quality);
+  if (flashlight) {
+    const size = quality === 'high' ? 2048 : 1024;
+    if (flashlight.spot.shadow.mapSize.x !== size) {
+      flashlight.spot.shadow.mapSize.set(size, size);
+      if (flashlight.spot.shadow.map) flashlight.spot.shadow.map.dispose();
+      flashlight.spot.shadow.map = null;
+    }
+  }
+}
+qualitySelect.addEventListener('change', applyQuality);
 
 let M = null;
 let world = null;
@@ -269,6 +288,7 @@ function shootRay() {
     spawnDecal(h);
     const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : _v3.set(0, 1, 0);
     spawnSparks(h.point, n);
+    audio.impact();
   }
 }
 
@@ -295,7 +315,7 @@ function checkWin() {
   if (kills >= 6) {
     won = true;
     document.exitPointerLock();
-    const t = ((performance.now() - startTime) / 1000).toFixed(1);
+    const t = elapsed.toFixed(1);
     showOverlay(
       'BÖLGE TEMİZLENDİ',
       '6 hedef ' + t + ' saniyede etkisiz hâle getirildi. Atılan mermi: ' + shotsFired + '.',
@@ -324,6 +344,9 @@ function resetGame() {
   gameOver = false;
   won = false;
   startTime = performance.now();
+  elapsed = 0;
+  hintT = 8;
+  hintEl.style.opacity = '';
   dmgFlash = 0;
 
   weapon.reset();
@@ -352,7 +375,7 @@ const _cameraPos = new THREE.Vector3();
 function updatePlayer(dt) {
   const fwdIn = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
   const strIn = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
-  player.sprint = !!keys['ShiftLeft'] && fwdIn > 0 && !player.crouch && !adsHeld;
+  player.sprint = !!(keys['ShiftLeft'] || keys['ShiftRight']) && fwdIn > 0 && !player.crouch && !adsHeld;
 
   _fwd.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   _right.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
@@ -435,9 +458,7 @@ function updateExposure(dt) {
 }
 
 function updateHUD(dt) {
-  if (startTime > 0 && !gameOver && !won) {
-    elapsed = (performance.now() - startTime) / 1000;
-  }
+  if (locked && startTime > 0 && !gameOver && !won) elapsed += dt;
   const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
   const ss = String(Math.floor(elapsed % 60)).padStart(2, '0');
   const ms = String(Math.floor((elapsed % 1) * 1000)).padStart(3, '0');
@@ -461,7 +482,7 @@ function updateHUD(dt) {
     dmgFlash = Math.max(0, dmgFlash - dt * 1.6);
     dmgEl.style.opacity = dmgFlash * 0.75;
   }
-  if (hintT > 0) {
+  if (locked && hintT > 0) {
     hintT -= dt;
     if (hintT <= 0) hintEl.style.opacity = '0';
   }
@@ -481,9 +502,10 @@ async function boot() {
   flashlight = rig;
   camera.add(rig.group);
 
-  weapon = createWeapon(camera, scene, M, audio, world.occluders, assets.pistol);
+  weapon = createWeapon(camera, scene, M, audio, world.occluders, assets.pistol, assets.arms);
   enemies = spawnEnemies(scene, soldierGltf, M, audio);
   postfx = createPostFX(renderer, scene, camera);
+  applyQuality();
 
   ready = true;
   loadingEl.classList.add('hidden');

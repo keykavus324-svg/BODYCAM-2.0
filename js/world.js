@@ -302,9 +302,9 @@ export function buildWorld(scene, M, props = {}) {
     return g;
   }
 
-  doorway(-9, -1.6, 1.42, 1);    // Room A
+  doorway(-9, -1.6, -1.42, 1);    // Room A
   doorway(-1, 1.6, -1.42, -1);    // Room B
-  doorway(7, -1.6, 1.42, 1);     // Room C (wide open)
+  doorway(7, -1.6, -1.42, 1);     // Room C (wide open)
   doorway(12.2, 1.6, 1.42, 1);   // Alcove
 
   // ---- boarded exit door (east wall) + EXIT sign ----
@@ -461,6 +461,44 @@ export function buildWorld(scene, M, props = {}) {
   crate(11.2, 3.7, 0.6, 0, 0);
   crate(13.0, 2.3, 0.55, 0, 0.2);
 
+  // Photogrammetry props make the rooms read as occupied spaces. Collision
+  // proxies match their fitted bounds and remain available for cover/LOS.
+  function scannedProp(asset, x, z, height, yaw = 0, solid = true) {
+    if (!asset) return;
+    const model = asset.scene.clone(true);
+    model.updateMatrixWorld(true);
+    const original = new THREE.Box3().setFromObject(model);
+    const size = original.getSize(new THREE.Vector3());
+    const center = original.getCenter(new THREE.Vector3());
+    const scale = height / Math.max(size.y, 0.01);
+    const mount = new THREE.Group();
+    model.scale.setScalar(scale);
+    model.position.set(-center.x * scale, -original.min.y * scale, -center.z * scale);
+    mount.position.set(x, 0, z);
+    mount.rotation.y = yaw;
+    mount.add(model);
+    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    scene.add(mount);
+    mount.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(mount);
+    if (solid) {
+      const dimensions = bounds.getSize(new THREE.Vector3());
+      const proxy = new THREE.Mesh(new THREE.BoxGeometry(dimensions.x, dimensions.y, dimensions.z), M.crate);
+      proxy.position.copy(bounds.getCenter(new THREE.Vector3()));
+      proxy.visible = false;
+      scene.add(proxy);
+      occluders.push(proxy);
+      colliders.push({ minX: bounds.min.x, maxX: bounds.max.x, minZ: bounds.min.z, maxZ: bounds.max.z });
+    }
+  }
+  scannedProp(props.generator, -6.75, -4.05, 0.76, 0.3);
+  scannedProp(props.militaryCrate, -4.1, -1.04, 0.47, -0.15);
+  scannedProp(props.militaryCrate, 4.5, 1.05, 0.47, 0.22);
+  scannedProp(props.militaryCrate, 8.6, -4.4, 0.47, 0.7);
+  scannedProp(props.trashbag, -12.0, -5.2, 0.47, 0.2, false);
+  scannedProp(props.trashbag, 2.2, 4.8, 0.5, -0.3, false);
+  scannedProp(props.trashbag, 2.7, 4.9, 0.4, 1.3, false);
+
   // ---- overturned table + cloth (Room B) ----
   (function table() {
     const g = new THREE.Group();
@@ -558,6 +596,19 @@ export function buildWorld(scene, M, props = {}) {
   }
   hangingBulb(-6, 0);
   hangingBulb(5, 0);
+
+  // Overhead practical fixtures add readable pools of cool light without
+  // turning every wall equally bright. The warm bulbs still provide contrast.
+  const diffuser = new THREE.MeshStandardMaterial({ color: 0xcad4d0, emissive: 0x819c99, emissiveIntensity: 0.5, roughness: 0.6 });
+  for (const x of [-11.4, -3.0, 4.8, 11.8]) {
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.055, 0.19), M.conduit);
+    housing.position.set(x, H - 0.035, 0.05);
+    const lens = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.01, 0.12), diffuser);
+    lens.position.set(x, H - 0.068, 0.05);
+    const fill = new THREE.PointLight(0xcbdfe1, 0.55, 5.4, 2);
+    fill.position.set(x, H - 0.18, 0.05);
+    scene.add(housing, lens, fill);
+  }
 
   // ---- ambient fill (near-black) ----
   scene.add(new THREE.AmbientLight(0x2a3340, 0.14));

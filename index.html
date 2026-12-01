@@ -96,6 +96,8 @@
   .sens-row { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; font-size: 11px; letter-spacing: .12em; }
   .sens-row input[type="range"] { width: 160px; accent-color: #d6925e; cursor: pointer; }
   #sens-val { width: 52px; color: #aab0ae; }
+  .quality-row { display: flex; align-items: center; gap: 14px; margin: -10px 0 22px; font-size: 11px; letter-spacing: .12em; }
+  #quality { font: inherit; color: #e1e6e3; background: #191d1d; border: 1px solid #505954; padding: 7px 10px; cursor: pointer; }
   #deploy-btn {
     font-family: inherit; font-size: 13px; font-weight: 800; letter-spacing: .13em;
     color: #111411; background: #d6b999; border: 1px solid #d6b999;
@@ -112,6 +114,7 @@
     #overlay-text { margin-bottom: 12px; font-size: 12px; }
     .controls { padding: 6px 0; margin-bottom: 10px; line-height: 1.6; }
     .sens-row { margin-bottom: 10px; }
+    .quality-row { margin: 0 0 10px; }
     #deploy-btn { padding: 10px 18px; }
   }
   @media (max-height: 380px) { .controls { display: none; } }
@@ -170,6 +173,13 @@
       <input type="range" id="sens-slider" min="0.4" max="2.2" step="0.05" value="1.0">
       <span id="sens-val">1.00x</span>
     </div>
+    <label class="quality-row">GRAFİK
+      <select id="quality" aria-label="Grafik kalitesi">
+        <option value="low">PERFORMANS</option>
+        <option value="medium" selected>DENGELİ</option>
+        <option value="high">YÜKSEK</option>
+      </select>
+    </label>
     <button id="deploy-btn">▶ GÖREVE BAŞLA</button>
   </div>
 </div>

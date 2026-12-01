@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { makeStarTexture } from './materials.js';
+import { createArms } from './arms.js';
 
 const HIP_POS = new THREE.Vector3(0.26, -0.22, -0.42);
 const ADS_POS = new THREE.Vector3(0, -0.055, -0.33);
@@ -32,7 +33,7 @@ function roundedRectShape(w, h, r) {
   return s;
 }
 
-export function createWeapon(camera, scene, M, audio, occluders, pistolGltf) {
+export function createWeapon(camera, scene, M, audio, occluders, pistolGltf, armsGltf) {
   const group = new THREE.Group();
   const cantGroup = new THREE.Group();
   const slideGroup = new THREE.Group();
@@ -162,11 +163,13 @@ export function createWeapon(camera, scene, M, audio, occluders, pistolGltf) {
     cantGroup.add(model);
   }
 
-  // ---- gloved hands (TubeGeometry fingers) ----
+  // ---- fallback gloved hands ----
+  const handGroup = new THREE.Group();
+  cantGroup.add(handGroup);
   function finger(points, r) {
     const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
     const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, r || 0.008, 6, false), M.glove);
-    cantGroup.add(m);
+    handGroup.add(m);
     return m;
   }
   // Sleeves continue to the camera edge, so the viewmodel does not appear
@@ -174,7 +177,7 @@ export function createWeapon(camera, scene, M, audio, occluders, pistolGltf) {
   const sleeve = (points) => {
     const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
     const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.033, 10, false), M.uniform);
-    cantGroup.add(mesh);
+    handGroup.add(mesh);
   };
   sleeve([[0.01, -0.14, 0.09], [0.07, -0.2, 0.24], [0.12, -0.28, 0.48]]);
   sleeve([[0.01, -0.09, -0.04], [-0.04, -0.18, 0.18], [-0.12, -0.27, 0.48]]);
@@ -182,7 +185,7 @@ export function createWeapon(camera, scene, M, audio, occluders, pistolGltf) {
   const palmR = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.085, 0.05), M.glove);
   palmR.position.set(0.005, -0.1, 0.08);
   palmR.rotation.x = 0.22;
-  cantGroup.add(palmR);
+  handGroup.add(palmR);
   for (let i = 0; i < 4; i++) {
     const y = -0.075 - i * 0.02;
     finger([[0.028, y, 0.075], [0.034, y, 0.04], [0.022, y, 0.012], [-0.008, y, 0.008], [-0.024, y, 0.035]]);
@@ -192,7 +195,7 @@ export function createWeapon(camera, scene, M, audio, occluders, pistolGltf) {
   const palmL = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.04, 0.07), M.glove);
   palmL.position.set(0.012, -0.085, -0.045);
   palmL.rotation.z = 0.3;
-  cantGroup.add(palmL);
+  handGroup.add(palmL);
   for (let i = 0; i < 3; i++) {
     const z = -0.02 - i * 0.022;
     finger([[0.03, -0.085, z], [0.032, -0.05, z], [0.02, -0.02, z], [-0.005, -0.005, z]]);
@@ -205,6 +208,9 @@ export function createWeapon(camera, scene, M, audio, occluders, pistolGltf) {
       o.receiveShadow = false;
     }
   });
+
+  const arms = createArms(camera, cantGroup, armsGltf);
+  if (arms) handGroup.visible = false;
 
   // ---- muzzle flash ----
   const flashLight = new THREE.PointLight(0xffc873, 0, 9, 2);
@@ -388,6 +394,8 @@ export function createWeapon(camera, scene, M, audio, occluders, pistolGltf) {
     if (hits.length > 0 && hits[0].distance < 0.8) {
       group.position.z += (0.8 - hits[0].distance) * 0.85;
     }
+
+    if (arms) arms.update();
 
     // muzzle flash decay
     st.flash = Math.max(0, st.flash - dt * 7);
