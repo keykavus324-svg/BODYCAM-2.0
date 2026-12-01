@@ -340,7 +340,7 @@ function resetGame() {
   enemies.dispose();
   enemies = spawnEnemies(scene, soldierGltf, M, audio);
   if (locked) overlayEl.classList.add('hidden');
-  else showOverlay('BODYCAM // CQB', 'Yeni görev hazır. Başlamak için göreve başla tuşuna bas.', 'GÖREVE BAŞLA');
+  else showOverlay('BODYCAM', 'Yeni görev hazır. Başlamak için göreve başla tuşuna bas.', 'GÖREVE BAŞLA');
 }
 
 // ---------- per-frame updates ----------
@@ -474,14 +474,14 @@ async function boot() {
   M = buildMaterials(assets.textures);
   if (assets.envMap) scene.environment = assets.envMap;
 
-  world = buildWorld(scene, M);
+  world = buildWorld(scene, M, assets.props);
 
   // weapon flashlight rig rides the camera
   const rig = createFlashlightRig();
   flashlight = rig;
   camera.add(rig.group);
 
-  weapon = createWeapon(camera, scene, M, audio, world.occluders);
+  weapon = createWeapon(camera, scene, M, audio, world.occluders, assets.pistol);
   enemies = spawnEnemies(scene, soldierGltf, M, audio);
   postfx = createPostFX(renderer, scene, camera);
 

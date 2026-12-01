@@ -32,7 +32,7 @@ function roundedRectShape(w, h, r) {
   return s;
 }
 
-export function createWeapon(camera, scene, M, audio, occluders) {
+export function createWeapon(camera, scene, M, audio, occluders, pistolGltf) {
   const group = new THREE.Group();
   const cantGroup = new THREE.Group();
   const slideGroup = new THREE.Group();
@@ -151,6 +151,17 @@ export function createWeapon(camera, scene, M, audio, occluders) {
   x300Lens.position.set(0, -0.078, -0.096);
   cantGroup.add(x300Lens);
 
+  // Prefer the real PBR handgun; keep the procedural model as an offline fallback.
+  if (pistolGltf) {
+    cantGroup.traverse((object) => { if (object.isMesh) object.visible = false; });
+    const model = pistolGltf.scene.clone(true);
+    model.position.y = -0.04;
+    model.traverse((object) => {
+      if (object.isMesh) { object.castShadow = false; object.receiveShadow = false; }
+    });
+    cantGroup.add(model);
+  }
+
   // ---- gloved hands (TubeGeometry fingers) ----
   function finger(points, r) {
     const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
@@ -158,6 +169,15 @@ export function createWeapon(camera, scene, M, audio, occluders) {
     cantGroup.add(m);
     return m;
   }
+  // Sleeves continue to the camera edge, so the viewmodel does not appear
+  // to be a floating pistol when the player moves or aims.
+  const sleeve = (points) => {
+    const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.033, 10, false), M.uniform);
+    cantGroup.add(mesh);
+  };
+  sleeve([[0.01, -0.14, 0.09], [0.07, -0.2, 0.24], [0.12, -0.28, 0.48]]);
+  sleeve([[0.01, -0.09, -0.04], [-0.04, -0.18, 0.18], [-0.12, -0.27, 0.48]]);
   // right hand on grip
   const palmR = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.085, 0.05), M.glove);
   palmR.position.set(0.005, -0.1, 0.08);

@@ -120,7 +120,7 @@ export function createFlashlightRig() {
   return { group: g, spot, coneMat };
 }
 
-export function buildWorld(scene, M) {
+export function buildWorld(scene, M, props = {}) {
   RectAreaLightUniformsLib.init();
 
   const colliders = [];
@@ -228,8 +228,8 @@ export function buildWorld(scene, M) {
 
   // ---- walls ----
   // Hallway
-  wallRun(-14, 14, -1.6, [{ c: -9, w: 1.0 }, { c: 7, w: 1.0 }]);   // north (Rooms A, C)
-  wallRun(-14, 14, 1.6, [{ c: -1, w: 1.0 }, { c: 12.2, w: 1.3 }]); // south (Room B, alcove)
+  wallRun(-14, 14, -1.6, [{ c: -9, w: 1.4 }, { c: 7, w: 1.4 }]);   // north (Rooms A, C)
+  wallRun(-14, 14, 1.6, [{ c: -1, w: 1.4 }, { c: 12.2, w: 1.4 }]); // south (Room B, alcove)
   wallRunZ(-1.6, 1.6, -14, []);                                     // west end
   wallRunZ(-1.6, 1.6, 14, []);                                      // east end
   // Room A (NW): x -12.5..-5.5, z -5.8..-1.6
@@ -255,26 +255,26 @@ export function buildWorld(scene, M) {
 
     const jambGeo = new THREE.BoxGeometry(0.09, DOOR_H, 0.28);
     const j1 = new THREE.Mesh(jambGeo, M.trim);
-    j1.position.set(-0.55, DOOR_H / 2, 0);
+    j1.position.set(-0.72, DOOR_H / 2, 0);
     const j2 = new THREE.Mesh(jambGeo, M.trim);
-    j2.position.set(0.55, DOOR_H / 2, 0);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.28), M.trim);
+    j2.position.set(0.72, DOOR_H / 2, 0);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.28), M.trim);
     head.position.set(0, DOOR_H + 0.05, 0);
 
     const pivot = new THREE.Group();
-    pivot.position.set(hingeSide * 0.5, 0, 0);
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.04, 0.05), M.doorWood);
-    door.position.set(-hingeSide * 0.5, 1.02, 0);
+    pivot.position.set(hingeSide * 0.7, 0, 0);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.04, 0.05), M.doorWood);
+    door.position.set(-hingeSide * 0.7, 1.02, 0);
     pivot.add(door);
     pivot.rotation.y = doorAngle;
 
     const handle = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), M.brass);
-    handle.position.set(-hingeSide * 0.9, 1.02, 0.055);
+    handle.position.set(-hingeSide * 1.25, 1.02, 0.055);
     pivot.add(handle);
 
     for (let i = 0; i < 2; i++) {
       const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.13, 0.02), M.steel);
-      hinge.position.set(hingeSide * 0.5, i === 0 ? 0.6 : 1.5, 0.03);
+      hinge.position.set(hingeSide * 0.7, i === 0 ? 0.6 : 1.5, 0.03);
       g.add(hinge);
     }
 
@@ -289,10 +289,10 @@ export function buildWorld(scene, M) {
     occluders.push(door);
 
     // AABB collider around the door panel footprint
-    const hx = cx + hingeSide * 0.5;
+    const hx = cx + hingeSide * 0.7;
     const hz = z;
-    const ex = cx + hingeSide * 0.5 - hingeSide * Math.cos(doorAngle);
-    const ez = z + hingeSide * Math.sin(doorAngle);
+    const ex = hx - hingeSide * 1.4 * Math.cos(doorAngle);
+    const ez = z + hingeSide * 1.4 * Math.sin(doorAngle);
     colliders.push({
       minX: Math.min(hx, ex) - 0.07,
       maxX: Math.max(hx, ex) + 0.07,
@@ -302,10 +302,10 @@ export function buildWorld(scene, M) {
     return g;
   }
 
-  doorway(-9, -1.6, 0.75, 1);    // Room A
-  doorway(-1, 1.6, -0.5, -1);    // Room B
-  doorway(7, -1.6, 1.25, 1);     // Room C (wide open)
-  doorway(12.2, 1.6, 0.55, 1);   // Alcove
+  doorway(-9, -1.6, 1.42, 1);    // Room A
+  doorway(-1, 1.6, -1.42, -1);    // Room B
+  doorway(7, -1.6, 1.42, 1);     // Room C (wide open)
+  doorway(12.2, 1.6, 1.42, 1);   // Alcove
 
   // ---- boarded exit door (east wall) + EXIT sign ----
   (function exitDoor() {
@@ -433,6 +433,21 @@ export function buildWorld(scene, M) {
   function crate(x, z, s, y, ry) {
     const m = box(s, s, s, M.crate, x, (y || 0) + s / 2, z, { collide: true, occlude: true });
     if (ry) m.rotation.y = ry;
+    const asset = (Math.abs(Math.round(x * 10)) % 2 ? props.crateA : props.crateB) || props.crateA || props.crateB;
+    if (asset) {
+      // Keep the simple hidden box for predictable cover and collision.
+      m.visible = false;
+      const model = asset.scene.clone(true);
+      model.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(model);
+      const size = bounds.getSize(new THREE.Vector3());
+      const scale = s / Math.max(size.x, size.y, size.z, 0.01);
+      model.scale.setScalar(scale);
+      model.position.set(x, (y || 0) - bounds.min.y * scale, z);
+      model.rotation.y = ry || 0;
+      model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      scene.add(model);
+    }
     return m;
   }
   crate(-11.5, -4.5, 0.6, 0, 0);

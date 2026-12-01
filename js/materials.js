@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const A = 'assets/';
 const CDN = 'https://unpkg.com/three@0.160.0/examples/';
@@ -460,16 +461,27 @@ export async function loadAssets(renderer) {
     loadImageTexture(A + 'micro_normal.jpg', false),
     loadImageTexture(A + 'decal_diff.png', true),
     loadImageTexture(A + 'decal_norm.jpg', false),
+    loadImageTexture(A + 'plaster_color.webp', true),
+    loadImageTexture(A + 'plaster_normal.webp', false),
+    loadImageTexture(A + 'plaster_orm.webp', false),
+    loadImageTexture(A + 'planks_color.webp', true),
+    loadImageTexture(A + 'planks_normal.webp', false),
+    loadImageTexture(A + 'planks_orm.webp', false),
   ]);
   const tex = {
     woodDiff: loaded[0], woodBump: loaded[1], woodRough: loaded[2],
     brickDiff: loaded[3], brickBump: loaded[4], brickRough: loaded[5],
     micro: loaded[6], decalDiff: loaded[7], decalNorm: loaded[8],
+    plaster: loaded[9], plasterNormal: loaded[10], plasterORM: loaded[11],
+    planks: loaded[12], planksNormal: loaded[13], planksORM: loaded[14],
   };
 
   // Rigged soldier: local -> CDN -> null (procedural fallback in enemies.js)
   let soldierGltf = null;
   const gltfLoader = new GLTFLoader();
+  gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+  const optionalModel = (name) => gltfLoader.loadAsync(A + name).catch(() => null);
+  const extrasPromise = Promise.all([optionalModel('pistol.glb'), optionalModel('crate_a.glb'), optionalModel('crate_b.glb')]);
   try {
     soldierGltf = await gltfLoader.loadAsync(A + 'Soldier.glb');
   } catch (e1) {
@@ -493,7 +505,8 @@ export async function loadAssets(renderer) {
     envMap = null;
   }
 
-  return { textures: tex, soldierGltf, envMap };
+  const [pistol, crateA, crateB] = await extrasPromise;
+  return { textures: tex, soldierGltf, envMap, pistol, props: { crateA, crateB } };
 }
 
 // ---------- material construction ----------
@@ -573,22 +586,26 @@ export function buildMaterials(tex) {
     }));
   }
 
+  // PBR floor uses a consistent physical tile size over the whole building.
+  for (const texture of [tex.planks, tex.planksNormal, tex.planksORM]) {
+    if (texture) texture.repeat.set(15, 6.5);
+  }
   const M = {
     wall: new THREE.MeshStandardMaterial({
-      color: 0xc1b8a9,
-      map: toTexture(wallC, { srgb: true }),
-      normalMap: toTexture(wallN),
+      color: tex.plaster ? 0xd6d1c8 : 0xc1b8a9,
+      map: tex.plaster || toTexture(wallC, { srgb: true }),
+      normalMap: tex.plasterNormal || toTexture(wallN),
       normalScale: new THREE.Vector2(0.8, 0.8),
-      roughnessMap: toTexture(wallR),
+      roughnessMap: tex.plasterORM || toTexture(wallR),
       roughness: 1.0,
       metalness: 0.0,
       envMapIntensity: 0.25,
     }),
     floor: new THREE.MeshStandardMaterial({
-      map: toTexture(floorC, { srgb: true, repeat: 2 }),
-      normalMap: toTexture(floorN, { repeat: 2 }),
+      map: tex.planks || toTexture(floorC, { srgb: true, repeat: 2 }),
+      normalMap: tex.planksNormal || toTexture(floorN, { repeat: 2 }),
       normalScale: new THREE.Vector2(0.8, 0.8),
-      roughnessMap: toTexture(floorR, { repeat: 2 }),
+      roughnessMap: tex.planksORM || toTexture(floorR, { repeat: 2 }),
       roughness: 1.0,
       metalness: 0.0,
       envMapIntensity: 0.4,
