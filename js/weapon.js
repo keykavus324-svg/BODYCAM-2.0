@@ -332,12 +332,12 @@ export function createWeapon(camera, scene, M, audio, occluders) {
     let bx = THREE.MathUtils.lerp(HIP_POS.x, ADS_POS.x, ads);
     let by = THREE.MathUtils.lerp(HIP_POS.y, ADS_POS.y, ads);
     let bz = THREE.MathUtils.lerp(HIP_POS.z, ADS_POS.z, ads);
+    let reloadDip = 0;
     if (ctx.sprint) by -= 0.07;
     if (ctx.crouch) by -= 0.03;
     if (st.reloading > 0) {
-      const dip = Math.sin((1 - st.reloading / 1.5) * Math.PI);
-      by -= dip * 0.13;
-      st.rx += dip * 0.35;
+      reloadDip = Math.sin((1 - st.reloading / 1.5) * Math.PI);
+      by -= reloadDip * 0.13;
     }
 
     // position springs toward (base + bob + recoil kick)

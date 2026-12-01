@@ -5,7 +5,7 @@
 // headshots, blood impacts and collapse death physics.
 
 import * as THREE from 'three';
-import { SkeletonUtils } from 'three/addons/utils/SkeletonUtils.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { resolveColliders } from './world.js';
 import { makeSoftDotTexture } from './materials.js';
 
@@ -327,18 +327,18 @@ export function spawnEnemies(scene, gltf, M, audio, callbacks) {
   }
 
   function canSee(enemy, playerPos, occluders) {
-    const headPos = enemy.head.getWorldPosition(_v1);
-    _v2.set(playerPos.x, playerPos.y + 1.35, playerPos.z);
-    const dist = headPos.distanceTo(_v2);
+    const headPos = enemy.head.getWorldPosition(_cv1);
+    _cv2.set(playerPos.x, playerPos.y + 1.35, playerPos.z);
+    const dist = headPos.distanceTo(_cv2);
     if (dist > 26) return false;
     if (enemy.state === 'GUARD') {
-      _v3.copy(_v2).sub(headPos).normalize();
+      _cv3.copy(_cv2).sub(headPos).normalize();
       const fx = -Math.sin(enemy.yaw);
       const fz = -Math.cos(enemy.yaw);
-      if (fx * _v3.x + fz * _v3.z < 0.3) return false;
+      if (fx * _cv3.x + fz * _cv3.z < 0.3) return false;
     }
-    _v3.copy(_v2).sub(headPos).normalize();
-    _ray.set(headPos, _v3);
+    _cv3.copy(_cv2).sub(headPos).normalize();
+    _ray.set(headPos, _cv3);
     _ray.far = dist - 0.25;
     const hits = _ray.intersectObjects(occluders, false);
     return hits.length === 0;

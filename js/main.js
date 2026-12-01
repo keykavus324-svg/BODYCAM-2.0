@@ -86,6 +86,8 @@ let elapsed = 0;
 let exposure = 0.9;
 let turnSpeed = 0;
 let turnAcc = 0;
+let lookDXAcc = 0;
+let lookDYAcc = 0;
 let hitmarkT = 0;
 let dmgFlash = 0;
 let hintT = 8;
@@ -108,6 +110,7 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 document.addEventListener('keydown', (e) => {
   keys[e.code] = true;
+  if (e.repeat) return;
   if (e.code === 'KeyC') player.crouch = !player.crouch;
   if (e.code === 'KeyR' && weapon) weapon.startReload();
   if (e.code === 'KeyH') hudEl.classList.toggle('hidden');
@@ -125,6 +128,8 @@ document.addEventListener('mousemove', (e) => {
   player.pitch -= dy;
   player.pitch = THREE.MathUtils.clamp(player.pitch, -1.45, 1.45);
   turnAcc += Math.abs(dx) + Math.abs(dy);
+  lookDXAcc += dx;
+  lookDYAcc += dy;
 });
 
 document.addEventListener('mousedown', (e) => {
@@ -141,10 +146,12 @@ document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
   if (locked) {
     overlayEl.classList.add('hidden');
+    hudEl.classList.remove('hidden');
     if (startTime === 0) startTime = performance.now();
   } else {
     mouseDown = false;
     adsHeld = false;
+    for (const key of Object.keys(keys)) keys[key] = false;
     if (ready && !gameOver && !won) {
       showOverlay('FEED PAUSED', 'Pointer unlocked. Re-engage to continue the sweep.', 'RE-ENGAGE');
     }
@@ -180,7 +187,7 @@ function spawnDecal(hit) {
   const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
   const pos = hit.point.clone().addScaledVector(normal, 0.003);
   const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
-  const geo = new DecalGeometry(hit.object, pos, quat, new THREE.Vector3(0.09, 0.09, 0.09));
+  const geo = new DecalGeometry(hit.object, pos, new THREE.Euler().setFromQuaternion(quat), new THREE.Vector3(0.09, 0.09, 0.09));
   const m = new THREE.Mesh(geo, M.decal);
   scene.add(m);
   decals.push(m);
@@ -232,6 +239,7 @@ function spawnSparks(point, normal) {
 }
 
 function shootRay() {
+  raycaster.far = Infinity;
   raycaster.setFromCamera(_v2.set(0, 0, 0), camera);
   const hSpeed = Math.hypot(player.vel.x, player.vel.z);
   const spread = (adsHeld ? 0.0015 : 0.012) + hSpeed * 0.004;
@@ -252,7 +260,7 @@ function shootRay() {
     audio.hitmarker(isHead);
     hitmarkT = 1;
     hitmarkerEl.style.color = isHead ? '#ff5a3c' : '#ffffff';
-    if (wasAlive && enemy.state === 'DEAD') kills++;
+    if (wasAlive && enemy.state === 'DEAD') { kills++; checkWin(); }
   } else {
     spawnDecal(h);
     const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : _v3.set(0, 1, 0);
@@ -321,8 +329,9 @@ function resetGame() {
   }
 
   enemies.dispose();
-  enemies = spawnEnemies(scene, soldierGltf, M, audio, { onKilled: checkWin });
-  overlayEl.classList.add('hidden');
+  enemies = spawnEnemies(scene, soldierGltf, M, audio);
+  if (locked) overlayEl.classList.add('hidden');
+  else showOverlay('BODYCAM // CQB', 'Yeni görev hazır. Başlamak için DEPLOY tuşuna basın.', 'DEPLOY');
 }
 
 // ---------- per-frame updates ----------
@@ -460,7 +469,7 @@ async function boot() {
   camera.add(rig.group);
 
   weapon = createWeapon(camera, scene, M, audio, world.occluders);
-  enemies = spawnEnemies(scene, soldierGltf, M, audio, { onKilled: checkWin });
+  enemies = spawnEnemies(scene, soldierGltf, M, audio);
   postfx = createPostFX(renderer, scene, camera);
 
   ready = true;
@@ -483,8 +492,8 @@ async function boot() {
         crouch: player.crouch,
         lean: player.lean,
         speed,
-        lookDX: turnAcc * 0.5,
-        lookDY: 0,
+        lookDX: lookDXAcc,
+        lookDY: lookDYAcc,
       });
     } else {
       // idle camera drift behind overlay
@@ -496,7 +505,7 @@ async function boot() {
 
     enemies.update(dt, {
       playerPos: player.pos,
-      playerAlive: player.alive && !gameOver && !won,
+      playerAlive: locked && player.alive && !gameOver && !won,
       playerSpeed: speed,
       occluders: world.occluders,
       colliders: world.colliders,
@@ -542,4 +551,7 @@ window.addEventListener('resize', () => {
   if (postfx) postfx.resize(window.innerWidth, window.innerHeight);
 });
 
-boot();
+boot().catch((error) => {
+  console.error('Game initialization failed:', error);
+  loadingEl.textContent = 'OYUN YÜKLENEMEDİ: ' + (error.message || error) + ' — Sayfayı yenileyin.';
+});
